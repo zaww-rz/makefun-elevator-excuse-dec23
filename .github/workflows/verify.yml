@@ -1,0 +1,31 @@
+name: verify
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run tests
+        run: python3 -m unittest test_entry.py -v
+      - name: Run entrypoint and check output
+        run: |
+          sudo mkdir -p /output
+          sudo chown "$USER" /output
+          python3 main.py
+          python3 - <<'PY'
+          with open("/output/entry.txt", encoding="utf-8") as f:
+              content = f.read()
+          lines = content.rstrip("\n").split("\n")
+          assert len(lines) == 1, f"expected 1 line, got {len(lines)}"
+          assert len(lines[0]) <= 160, f"line is {len(lines[0])} chars, limit 160"
+          assert lines[0].startswith("I "), "entry must be first person"
+          print(f"OK: 1 line, {len(lines[0])} chars")
+          print(lines[0])
+          PY
